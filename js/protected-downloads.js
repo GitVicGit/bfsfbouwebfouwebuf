@@ -7,11 +7,11 @@
             verifier: "622b04e1e3b09c5782cf35efe01fe22cdc24b5bdf4ef0ec6f0bc3450a03e18f0",
             documents: {
                 "portfolio-en": {
-                    source: "/documents/downloads/portfolio-en.vgpdf?v=20261030",
+                    source: "/documents/downloads/portfolio-en.vgpdf?v=20261112",
                     filename: "V Guerin - Portfolio EN.pdf"
                 },
                 "portfolio-fr": {
-                    source: "/documents/downloads/portfolio-fr.vgpdf?v=20261030",
+                    source: "/documents/downloads/portfolio-fr.vgpdf?v=20261112",
                     filename: "V Guerin - Portfolio FR.pdf"
                 }
             }
