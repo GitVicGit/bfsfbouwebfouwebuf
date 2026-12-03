@@ -36,6 +36,8 @@
 
     const dialog = document.createElement("dialog");
     dialog.className = "artwork-lightbox";
+    const isWorksArchive = gallery.classList.contains("archive-page");
+    dialog.classList.toggle("artwork-lightbox--archive", isWorksArchive);
     dialog.setAttribute("aria-label", isFrench ? "Visionneuse d’œuvres" : "Artwork viewer");
     dialog.tabIndex = -1;
 
@@ -167,12 +169,14 @@
         );
 
         const stackedPadding = clamp(4 * rootFontSize, viewportWidth * 0.08, 8 * rootFontSize);
-        const stackedHeightRatio = viewportWidth <= 64 * rootFontSize ? 0.65 : 0.72;
+        const stackedHeight = isWorksArchive
+            ? Math.max(12 * rootFontSize, Math.min(viewportHeight - 13 * rootFontSize, viewportHeight * 0.72))
+            : viewportHeight * (viewportWidth <= 64 * rootFontSize ? 0.65 : 0.72);
         const stackedScale = fittedScale(
             width,
             height,
             viewportWidth - (2 * stackedPadding),
-            viewportHeight * stackedHeightRatio
+            stackedHeight
         );
 
         return stackedScale > sideScale * 1.04;
@@ -180,6 +184,14 @@
 
     function updateLayout(item) {
         const portrait = isPortrait(item.image);
+        if (isWorksArchive) {
+            const { width, height } = imageDimensions(item.image);
+            if (width > 0 && height > 0) {
+                dialog.style.setProperty("--archive-viewer-ratio", width / height);
+            } else {
+                dialog.style.removeProperty("--archive-viewer-ratio");
+            }
+        }
         dialog.classList.toggle("artwork-lightbox--portrait", portrait);
         dialog.classList.toggle("artwork-lightbox--landscape", !portrait);
         dialog.classList.toggle("artwork-lightbox--portrait-stacked", portrait && shouldStackPortrait(item.image));

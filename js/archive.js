@@ -13,9 +13,6 @@
         document.querySelectorAll("[data-series-introduction]")
     );
     const languageSwitch = document.querySelector(".lang-switch");
-    const loadingIndicator = document.querySelector(
-        ".archive-loading-indicator"
-    );
     const sculptureSeriesGrid = document.querySelector(
         "#sculpture-series-grid"
     );
@@ -219,23 +216,9 @@
         },
     ];
 
-    const minimumLoadingTime = 120;
-    const maximumAssetWait = 3500;
-
     let activeFilter = null;
-    let operationId = 0;
     let resizeFrame = 0;
     let resizeTimer = 0;
-
-    function nextFrame() {
-        return new Promise((resolve) => requestAnimationFrame(resolve));
-    }
-
-    function delay(milliseconds) {
-        return new Promise((resolve) => {
-            window.setTimeout(resolve, milliseconds);
-        });
-    }
 
     function imageRecord(image) {
         return {
@@ -275,7 +258,7 @@
     function buildSculptureSeriesGrid() {
         if (!sculptureSeriesGrid) return;
 
-        sculptureChapters.forEach((chapter) => {
+        sculptureChapters.forEach((chapter, index) => {
             const representative = chapterImageRecord(
                 chapter.representative
             );
@@ -291,10 +274,14 @@
             title.className = "sculpture-series-card__title";
             title.textContent = chapter.title;
             image.alt = "";
-            image.loading = "lazy";
+            image.loading = index === 0 ? "eager" : "lazy";
+            if (index === 0) image.fetchPriority = "high";
             image.decoding = "async";
 
-            if (representative) setChapterImage(image, representative);
+            if (representative) {
+                setChapterImage(image, representative);
+                trackImage(image);
+            }
 
             stage.append(image);
             link.append(stage, title);
@@ -386,97 +373,29 @@
         return Math.max(1, columns.split(" ").filter(Boolean).length);
     }
 
-    function imagesNeededBeforeReveal(images) {
-        if (images.length <= 12) return images;
-        return images.slice(0, 6);
-    }
-
-    function markImageReady(image) {
-        image.classList.add("is-image-ready");
-    }
-
-    async function settleImage(image) {
+    function trackImage(image) {
+        const finish = () => {
+            image.classList.add("is-image-ready");
+            image.removeEventListener("load", finish);
+            image.removeEventListener("error", finish);
+        };
         if (image.complete) {
-            try {
-                if (typeof image.decode === "function") {
-                    await image.decode();
-                }
-            } catch {
-                // Declared dimensions preserve the layout on failure.
-            }
-
-            markImageReady(image);
-            return;
-        }
-
-        await new Promise((resolve) => {
-            const finish = () => {
-                image.removeEventListener("load", finish);
-                image.removeEventListener("error", finish);
-                resolve();
-            };
-
+            finish();
+        } else {
             image.addEventListener("load", finish, { once: true });
             image.addEventListener("error", finish, { once: true });
-        });
-
-        try {
-            if (typeof image.decode === "function") {
-                await image.decode();
-            }
-        } catch {
-            // Loading or decoding failure is non-fatal.
-        }
-
-        markImageReady(image);
-    }
-
-    async function waitForAssets(currentWorks, includeFonts) {
-        const images = visiblePrimaryImages(currentWorks);
-        const priorityImages = imagesNeededBeforeReveal(images);
-
-        priorityImages.forEach((image, index) => {
-            image.loading = "eager";
-
-            if (index === 0) {
-                image.setAttribute("fetchpriority", "high");
-            }
-        });
-
-        const fontReadiness =
-            includeFonts && document.fonts
-                ? Promise.resolve(document.fonts.ready).catch(
-                    () => undefined
-                )
-                : Promise.resolve();
-
-        await Promise.race([
-            Promise.all([
-                fontReadiness,
-                Promise.all(priorityImages.map(settleImage))
-            ]),
-            delay(maximumAssetWait)
-        ]);
-    }
-
-    function setLoading(isLoading) {
-        archivePage.classList.toggle("is-loading", isLoading);
-        archivePage.setAttribute("aria-busy", String(isLoading));
-        grid.setAttribute("aria-busy", String(isLoading));
-        sculptureSeriesGrid?.setAttribute(
-            "aria-busy",
-            String(isLoading)
-        );
-
-        if (loadingIndicator) {
-            loadingIndicator.setAttribute(
-                "aria-hidden",
-                String(!isLoading)
-            );
         }
     }
 
-    function imageSizes(span) {
+    function imageSizes(span, triptychRatio = 0) {
+        if (triptychRatio > 0) {
+            return [
+                `(max-width: 34rem) min(calc(100vw - 1.5rem), ${58 * triptychRatio}svh)`,
+                "(max-width: 64rem) calc(33.333vw - 2rem)",
+                `min(calc(33.333vw - 3rem), ${56 * triptychRatio}svh)`
+            ].join(", ");
+        }
+
         const desktopSize = {
             12: "calc(100vw - 3rem)",
             8: "calc(66.667vw - 3rem)",
@@ -517,7 +436,7 @@
 
         const currentWorks = visibleWorks();
 
-        currentWorks.forEach((work) => {
+        currentWorks.forEach((work, index) => {
             const title = work
                 .querySelector(".artwork-description strong")
                 ?.textContent.trim() || "";
@@ -538,12 +457,20 @@
 
             if (title === "Verdant Vistas I to IV") {
                 work.dataset.layoutFeature = "verdant";
+            } else if (selected === "painting" && span === 4 && index < 3) {
+                work.dataset.layoutFeature =
+                    ["triptych-start", "triptych-middle", "triptych-end"][index];
             }
 
             const image = work.querySelector(
                 "img:not([data-lightbox-only])"
             );
-            if (image) image.sizes = imageSizes(span);
+            if (image) {
+                const triptychRatio = work.dataset.layoutFeature?.startsWith("triptych-")
+                    ? Number(image.style.getPropertyValue("--archive-image-ratio"))
+                    : 0;
+                image.sizes = imageSizes(span, triptychRatio);
+            }
         });
 
         for (let index = 0; index < currentWorks.length - 1; index += 1) {
@@ -716,12 +643,6 @@
         alignRow(row);
     }
 
-    async function layoutWorks(currentWorks) {
-        await nextFrame();
-        alignRowTitles(currentWorks);
-        await nextFrame();
-    }
-
     function syncLanguageSwitch() {
         if (!languageSwitch) return;
 
@@ -761,9 +682,6 @@
         }
 
         works.forEach((work) => {
-            const title = work
-                .querySelector(".artwork-description strong")
-                ?.textContent.trim() || "";
             const matchesMedium = work.dataset.medium === selected;
             const matchesSeries =
                 selected.startsWith("series-")
@@ -800,23 +718,12 @@
 
     }
 
-    async function applyFilter(filter, updateUrl = true, force = false) {
+    function applyFilter(filter, updateUrl = true, force = false) {
         const selected = validFilters.has(filter) ? filter : defaultFilter;
 
-        if (
-            !force
-            && selected === activeFilter
-            && grid.classList.contains("is-layout-ready")
-        ) {
-            return;
-        }
+        if (!force && selected === activeFilter) return;
 
         activeFilter = selected;
-        const currentOperation = ++operationId;
-        const startedAt = performance.now();
-
-        setLoading(true);
-        grid.classList.remove("is-layout-ready");
         updateVisibleContent(selected);
 
         if (updateUrl) updateAddress(selected);
@@ -824,45 +731,20 @@
 
         const currentWorks = visibleWorks();
 
-        try {
-            await waitForAssets(
-                currentWorks,
-                !document.documentElement.classList.contains(
-                    "archive-ready"
-                )
-            );
-
-            if (currentOperation !== operationId) return;
-            await layoutWorks(currentWorks);
-            if (currentOperation !== operationId) return;
-
-            const elapsed = performance.now() - startedAt;
-            if (elapsed < minimumLoadingTime) {
-                await delay(minimumLoadingTime - elapsed);
-            }
-
-            if (currentOperation !== operationId) return;
-
-            grid.classList.add("is-layout-ready");
-            document.documentElement.classList.add("archive-ready");
-            document.documentElement.classList.remove(
-                "archive-reveal-fallback"
-            );
-            setLoading(false);
-        } catch (error) {
-            console.error("Works archive layout failed", error);
-            grid.classList.add("is-layout-ready");
-            document.documentElement.classList.add("archive-ready");
-            setLoading(false);
-        }
+        const priorityImage = visiblePrimaryImages(currentWorks)[0];
+        if (priorityImage) priorityImage.loading = "eager";
+        // Measure the declared dimensions before the next paint, not
+        // after downloads. Subsequent images retain native lazy loading.
+        alignRowTitles(currentWorks);
+        document.documentElement.classList.add("archive-ready");
     }
 
-    async function applyLocationHash() {
+    function applyLocationHash() {
         const hash = location.hash.slice(1);
         const linkedWork = hash ? document.getElementById(hash) : null;
 
         if (linkedWork && linkedWork.classList.contains("work-item")) {
-            await applyFilter(
+            applyFilter(
                 linkedWork.dataset.medium || defaultFilter,
                 false,
                 true
@@ -871,7 +753,7 @@
             return;
         }
 
-        await applyFilter(
+        applyFilter(
             validFilters.has(hash) ? hash : defaultFilter,
             false,
             true
@@ -886,22 +768,15 @@
 
     filters.hidden = false;
     grid.classList.remove("is-masonry", "is-measuring");
-    setLoading(true);
 
-    works.forEach((work) => {
-        const image = work.querySelector(
-            "img:not([data-lightbox-only])"
-        );
-        if (!image) return;
-
-        if (image.complete) {
-            markImageReady(image);
-            return;
+    visiblePrimaryImages(works).forEach((image) => {
+        const width = Number(image.getAttribute("width"));
+        const height = Number(image.getAttribute("height"));
+        if (width > 0 && height > 0) {
+            image.style.setProperty("--archive-image-ratio", width / height);
+            image.style.setProperty("--archive-image-width", `${width}px`);
         }
-
-        const finishImage = () => markImageReady(image);
-        image.addEventListener("load", finishImage, { once: true });
-        image.addEventListener("error", finishImage, { once: true });
+        trackImage(image);
     });
 
     if (document.fonts?.ready) {

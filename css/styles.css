@@ -605,8 +605,12 @@ main {
     display: block;
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
     object-position: center;
+}
+
+.sculpture-series-card__stage img:not(.is-image-ready) {
+    background: #f7f7f7;
 }
 
 .sculpture-series-card[data-series="antidote"]
@@ -618,42 +622,18 @@ main {
     aspect-ratio: 2 / 3;
 }
 
-.sculpture-series-card[data-series="antidote"]
-    .sculpture-series-card__stage img,
-.sculpture-series-card[data-series="ephemeral-structures"]
-    .sculpture-series-card__stage img,
-.sculpture-series-card[data-series="vase"]
-    .sculpture-series-card__stage img {
-    object-fit: contain;
-}
-
-.sculpture-series-card[data-series="antidote"]
-    .sculpture-series-card__stage {
-    background: rgb(236, 236, 236);
-}
-
-.sculpture-series-card[data-series="antidote"]
-    .sculpture-series-card__stage img {
-    transform: scale(0.72);
-}
-
 .sculpture-series-card__title {
     position: absolute;
-    inset: 0;
+    bottom: var(--space-2);
+    left: var(--space-2);
     z-index: 1;
-    display: flex;
-    align-items: flex-end;
-    padding: 0.75rem;
+    max-width: calc(100% - 2 * var(--space-2));
+    padding: var(--space-1) var(--space-2);
     color: #fff;
-    background: rgba(43, 43, 43, 0.36);
+    background: rgba(22, 22, 22, 0.82);
     font-size: var(--text-sm);
     font-weight: 700;
     line-height: 1.4;
-    transition: background-color 140ms ease;
-}
-
-.sculpture-series-card__title::after {
-    content: none;
 }
 
 .sculpture-series-card:hover {
@@ -662,27 +642,38 @@ main {
 
 .sculpture-series-card:hover .sculpture-series-card__title,
 .sculpture-series-card:focus-visible .sculpture-series-card__title {
-    background: rgba(43, 43, 43, 0.5);
-}
-
-.has-js .archive-page .sculpture-series-grid {
-    transition: opacity 120ms ease;
-}
-
-.has-js .archive-page.is-loading
-    .sculpture-series-grid:not([hidden]) {
-    opacity: 0;
-    pointer-events: none;
+    background: var(--color-ink);
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
 }
 
 @media (min-width: 64.0625rem) {
     .archive-page .work-item[data-layout-span]
         img:not([data-lightbox-only]) {
-        width: auto;
-        max-width: 100%;
-        max-height: 64svh;
+        --archive-image-height: 64svh;
+        width: min(
+            100%,
+            var(--archive-image-width, 100%),
+            calc(var(--archive-image-ratio, 1) * var(--archive-image-height))
+        );
+        max-height: var(--archive-image-height);
         margin-inline: auto;
-        object-fit: contain;
+        aspect-ratio: var(--archive-image-ratio, auto);
+    }
+
+    .archive-page[data-active-filter="painting"] .work-item[data-layout-span="4"]
+        img:not([data-lightbox-only]) {
+        --archive-image-height: 56svh;
+    }
+
+    .archive-page[data-active-filter="painting"] .work-item[data-layout-feature="triptych-start"]
+        img:not([data-lightbox-only]) {
+        margin-inline-start: 0;
+    }
+
+    .archive-page[data-active-filter="painting"] .work-item[data-layout-feature="triptych-end"]
+        img:not([data-lightbox-only]) {
+        margin-inline-end: 0;
     }
 
     .archive-page .work-item[data-layout-position="pair-left"] {
@@ -705,8 +696,7 @@ main {
 
     .archive-page .work-item[data-layout-pair="equal-height"]
         img:not([data-lightbox-only]) {
-        width: auto;
-        height: var(--paired-image-height, auto);
+        --archive-image-height: var(--paired-image-height, 64svh);
         margin-inline: auto;
     }
 
@@ -717,12 +707,12 @@ main {
 
     .archive-page .work-item[data-layout-feature="verdant"]
         img:not([data-lightbox-only]) {
-        max-height: 68svh;
+        --archive-image-height: clamp(12rem, calc(100svh - 12rem), 72svh);
     }
 
     .archive-page .work-item[data-layout-pair="wide-gap"]
         img:not([data-lightbox-only]) {
-        max-height: 60svh;
+        --archive-image-height: 60svh;
     }
 
     .archive-page
@@ -769,63 +759,45 @@ main {
     object-fit: contain;
 }
 
-/*
- * The works menu remains visible while the current result set is prepared.
- * The grid stays in the document flow so image dimensions can be measured
- * and lazy loading can continue, but it is not painted until the masonry
- * spans are stable.
- */
-.has-js .archive-page #work-grid {
-    transition: opacity 120ms ease;
-}
+@media (min-width: 34.0625rem) and (max-width: 64rem) {
+    .archive-page[data-active-filter="painting"] #work-grid {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
 
-.has-js .archive-page #work-grid:not(.is-layout-ready),
-.has-js .archive-page.is-loading #work-grid,
-.has-js .archive-page.is-loading .series-introduction:not([hidden]) {
-    opacity: 0;
-    pointer-events: none;
-}
+    .archive-page[data-active-filter="painting"] #work-grid .work-item {
+        grid-column: span 3;
+    }
 
-.archive-loading-indicator {
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    z-index: 950;
-    display: none;
-    width: 2rem;
-    height: 2rem;
-    place-items: center;
-    pointer-events: none;
-    transform: translate(-50%, -50%);
-}
+    .archive-page[data-active-filter="painting"] #work-grid
+        .work-item[data-layout-feature^="triptych-"] {
+        grid-column: span 2;
+    }
 
-.has-js .archive-page.is-loading .archive-loading-indicator {
-    display: grid;
-}
+    .archive-page[data-active-filter="painting"] #work-grid
+        .work-item[data-layout-span="12"] {
+        grid-column: 1 / -1;
+    }
 
-.archive-loading-indicator__spinner {
-    display: block;
-    width: 1.25rem;
-    height: 1.25rem;
-    border: 1px solid rgba(22, 22, 22, 0.2);
-    border-top-color: var(--color-ink);
-    border-radius: 50%;
-    animation: archive-spinner 700ms linear infinite;
-}
-
-@keyframes archive-spinner {
-    to {
-        transform: rotate(360deg);
+    .archive-page[data-active-filter="painting"]
+        .work-item[data-layout-pair="equal-height"] img:not([data-lightbox-only]) {
+        width: min(100%, calc(var(--archive-image-ratio, 1) * var(--paired-image-height, 64svh)));
+        margin-inline: auto;
     }
 }
 
-.archive-reveal-fallback .archive-loading-indicator {
-    display: none !important;
+@media (max-width: 34rem) {
+    .archive-page[data-active-filter="painting"]
+        .work-item img:not([data-lightbox-only]) {
+        width: min(100%, calc(var(--archive-image-ratio, 1) * 58svh));
+        margin-inline: auto;
+    }
 }
 
-.archive-reveal-fallback .archive-page #work-grid:not(.is-layout-ready) {
-    opacity: 1;
-    pointer-events: auto;
+/* Avoid a flash of the unfiltered list before the deferred archive script.
+   Once initialized, image loading never hides the grid or its controls. */
+.has-js:not(.archive-ready):not(.archive-reveal-fallback)
+    .archive-page #work-grid {
+    visibility: hidden;
 }
 
 #exhibitions .grid-container {
@@ -1248,8 +1220,12 @@ img[data-lightbox-only][hidden] {
 .archive-page .work-item img {
     width: 100%;
     height: auto;
-    aspect-ratio: auto;
+    aspect-ratio: var(--archive-image-ratio, auto);
     object-fit: contain;
+}
+
+.archive-ready .archive-page .work-item img:not([data-lightbox-only], .is-image-ready) {
+    background: #f7f7f7;
 }
 
 .archive-page .work-item img[data-fit="contain"] {
@@ -2739,6 +2715,55 @@ li {
     .artwork-lightbox__thumbnails button {
         width: 4rem;
         height: 4rem;
+    }
+}
+
+/* Fit the archive viewer to the real image, leaving room for its caption
+   and thumbnail controls. The exhibition viewer keeps its own spacing. */
+.artwork-lightbox--archive {
+    --archive-viewer-top: clamp(3.5rem, 7svh, 4.5rem);
+    --archive-viewer-gutter: clamp(4rem, 8vw, 8rem);
+    --archive-viewer-image-height: min(
+        clamp(12rem, calc(100svh - 13rem), 72svh),
+        calc((100vw - 2 * var(--archive-viewer-gutter)) / var(--archive-viewer-ratio, 1))
+    );
+}
+
+.artwork-lightbox--archive:is(.artwork-lightbox--landscape, .artwork-lightbox--portrait-stacked)
+    .artwork-lightbox__stage {
+    padding: var(--archive-viewer-top) var(--archive-viewer-gutter) var(--space-3);
+}
+
+.artwork-lightbox--archive:is(.artwork-lightbox--landscape, .artwork-lightbox--portrait-stacked)
+    .artwork-lightbox__image {
+    height: var(--archive-viewer-image-height);
+}
+
+.artwork-lightbox--archive:is(.artwork-lightbox--landscape, .artwork-lightbox--portrait-stacked)
+    :is(.artwork-lightbox__previous, .artwork-lightbox__next) {
+    top: calc(var(--archive-viewer-top) + var(--archive-viewer-image-height) / 2 - 2.5rem);
+}
+
+.artwork-lightbox--archive .artwork-lightbox__title {
+    margin-bottom: var(--space-2);
+}
+
+.artwork-lightbox--archive .artwork-lightbox__thumbnails button {
+    width: clamp(2.75rem, 7vw, 4rem);
+    height: clamp(2.75rem, 7vw, 4rem);
+}
+
+.artwork-lightbox--archive :is(.artwork-lightbox__previous, .artwork-lightbox__next) {
+    opacity: 1;
+}
+
+.artwork-lightbox--archive :is(.artwork-lightbox__previous, .artwork-lightbox__next):is(:hover, :focus-visible) {
+    color: var(--color-ink);
+}
+
+@media (max-width: 44rem) {
+    .artwork-lightbox--archive {
+        --archive-viewer-gutter: var(--space-6);
     }
 }
 
